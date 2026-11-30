@@ -8,6 +8,8 @@
     "sign-in.mdx",
     "---Manual Installation---",
     "...(manual)",
+    "---GitOps---",
+    "argo-cd.mdx",
     "---Maintenance---",
     "migration-guide.mdx",
     "upgrading.mdx",

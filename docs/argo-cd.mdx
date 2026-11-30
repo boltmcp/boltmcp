@@ -1,0 +1,96 @@
+---
+title: Argo CD
+description: Deploy the BoltMCP Helm chart from an Argo CD Application.
+---
+
+Argo CD can deploy the BoltMCP chart in place of `helm install`. This page covers only what differs from [Manual Installation](./prerequisites) and assumes you already run Argo CD v3.1 or later.
+
+## Before you start
+
+On the target cluster:
+
+- Check the [Cluster Requirements](./cluster-provisioning#cluster-requirements).
+- Complete [Cluster Preparation](./cluster-preparation): the `boltmcp` namespace, a StorageClass, the image pull secret and the three application Secrets. They must exist before the first sync.
+
+## Registry credentials
+
+The chart is in a private registry. Give Argo CD the credentials from your BoltMCP key file as a repository Secret:
+
+```bash
+KEY=keys/boltmcp-key.json
+REGISTRY=europe-west2-docker.pkg.dev
+AUTH=$(jq -r ".auths[\"$REGISTRY\"].auth" "$KEY" | base64 -d)
+
+kubectl create secret generic boltmcp-chart-repo -n argocd \
+  --from-literal=type=oci \
+  --from-literal=url=oci://$REGISTRY/boltmcp-platform/boltmcp-alpha/charts/boltmcp \
+  --from-literal=username="${AUTH%%:*}" \
+  --from-literal=password="${AUTH#*:}"
+
+kubectl label secret boltmcp-chart-repo -n argocd \
+  argocd.argoproj.io/secret-type=repository
+```
+
+## Application
+
+```yaml title="boltmcp-application.yaml"
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  # Also the Helm release name: resource names and the default Secret names
+  # (boltmcp-database, boltmcp-oidc, boltmcp-auth) derive from it.
+  name: boltmcp
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: boltmcp
+  source:
+    repoURL: oci://europe-west2-docker.pkg.dev/boltmcp-platform/boltmcp-alpha/charts/boltmcp
+    path: .
+    targetRevision: 0.6.6
+    helm:
+      valuesObject:
+        global:
+          domain: boltmcp.example.com
+          tls:
+            enabled: true
+        oidc:
+          adminUser:
+            email: admin@example.com
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+```
+
+- **`targetRevision`** is the BoltMCP version. Use the latest release version you've been provided.
+- **`valuesObject`** takes the same values as the [values file templates](./deployment#values-file-templates), plus the `ingress` block from [Ingress & TLS](./ingress-tls#enable-the-chart-managed-ingress) if you use the chart-managed Ingress. Unknown keys fail the render.
+- **`project`** must allow the `boltmcp` namespace and a cluster-scoped `ClusterRoleBinding`.
+
+## Verify
+
+```bash
+kubectl get application boltmcp -n argocd
+```
+
+The Application should reach `Synced` and `Healthy` within a few minutes, with the pods as in [Verify the Deployment](./deployment#verify-the-deployment).
+
+Then continue with [Ingress & TLS](./ingress-tls), [Vault Secret Store](./vault-secret-store) and [Sign In](./sign-in).
+
+## In place of `helm upgrade`
+
+Where these docs run `helm upgrade`:
+
+- **To apply new values or a new version**, edit `valuesObject` or `targetRevision` in the Application instead.
+- **With unchanged values**, run a sync instead:
+
+  ```bash
+  argocd app sync boltmcp
+  ```
+
+If a sync fails, check the failing pod's logs, fix the cause and sync again.

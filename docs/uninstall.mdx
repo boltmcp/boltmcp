@@ -18,6 +18,20 @@ This takes about 5–10 minutes on AWS and about 15 minutes on GCP. It uninstall
 
 Then remove the cluster from your kubeconfig, as in [kubeconfig](#kubeconfig) below.
 
+## Argo CD installs
+
+Follow the manual steps below, replacing [Uninstall the Helm Release](#uninstall-the-helm-release) with deleting the Application and its resources:
+
+```bash
+argocd app delete boltmcp
+```
+
+Afterwards, delete the chart repository Secret:
+
+```bash
+kubectl delete secret boltmcp-chart-repo -n argocd
+```
+
 ## Manual installs
 
 ### Set Variables
