@@ -29,7 +29,7 @@ variable "admin_email" {
 variable "chart_version" {
   description = "BoltMCP Helm chart version. Use the latest release you've been given. Changing it upgrades the release."
   type        = string
-  default     = "0.6.6"
+  default     = "0.6.7"
 }
 
 variable "registry_key_path" {

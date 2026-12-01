@@ -211,6 +211,7 @@ Names of user-managed Kubernetes Secrets the chart reads. The chart never create
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
+| `containerSecurityContext` | object | `{"allowPrivilegeEscalation":false}` | Security context applied to every container and init container. Set to null (not &#123;}, which Helm merges into this default) to render none. |
 | `extraObjects` | array | `[]` | Extra manifests rendered with the release, each passed through tpl. For platform-specific companions to the chart's resources, e.g. GKE BackendConfigs referenced from `<component>.service.annotations`. |
 | `fullnameOverride` | string | `""` | Override the full release name |
 | `initContainerResources` | object | `{"requests":{"cpu":"10m","memory":"16Mi"},"limits":{"cpu":"100m","memory":"32Mi"}}` | Resource limits and requests for the wait-for-database and wait-for-keycloak init containers |

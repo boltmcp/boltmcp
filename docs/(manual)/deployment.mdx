@@ -63,7 +63,7 @@ oidc:
 Set a version once and reference it in subsequent commands. Use the latest release version you've been provided:
 
 ```bash
-export BOLTMCP_VERSION=0.6.6
+export BOLTMCP_VERSION=0.6.7
 ```
 
 ## Install the Chart
@@ -113,11 +113,13 @@ Expected output:
 NAME                                     READY   STATUS      RESTARTS   AGE
 boltmcp-database-0                       1/1     Running     0          2m52s
 boltmcp-keycloak-xxxxxxxxxx-xxxxx        1/1     Running     0          2m52s
+boltmcp-keycloak-reconcile-xxxxx         0/1     Completed   0          2m50s
 boltmcp-mcp-inspector-xxxxxxxxxx-xxxxx   1/1     Running     0          2m52s
 boltmcp-mcp-server-xxxxxxxxxx-xxxxx      1/1     Running     0          2m52s
+boltmcp-migrate-core-xxxxx               0/1     Completed   0          1m54s
 boltmcp-rest-api-xxxxxxxxxx-xxxxx        1/1     Running     0          2m52s
+boltmcp-vault-xxxxxxxxxx-xxxxx           1/1     Running     0          2m52s
 boltmcp-web-xxxxxxxxxx-xxxxx             1/1     Running     0          2m52s
-boltmcp-migrate-core-xxxxx               0/1     Completed   0          2m14s
 ```
 
 If a pod is not starting, check its logs and events:
