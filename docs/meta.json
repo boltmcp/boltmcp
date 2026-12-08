@@ -23,6 +23,7 @@
     "security-hardening.mdx",
     "vault-auto-unseal.mdx",
     "external-secrets-operator.mdx",
-    "sealed-secrets-and-sops.mdx"
+    "sealed-secrets-and-sops.mdx",
+    "opentelemetry.mdx"
   ]
 }

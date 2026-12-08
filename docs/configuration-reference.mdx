@@ -134,6 +134,16 @@ Helm hook Job settings. coreMigrateImage is the image for the migrate-core Job o
 | `oidc.provider` | string | `"keycloak"` | OIDC provider type |
 | `oidc.web.clientId` | string | `"boltmcp-web"` | Platform client ID (secret lives in the OIDC Secret as web-client-secret) |
 
+## opentelemetry
+
+Optional trace export over OTLP/HTTP, to your OpenTelemetry Collector or directly to an observability backend. Disabled until an endpoint is set. Currently the MCP server exports one trace per workflow execution. Other standard OTEL_* environment variables can be set through mcpServer.extraEnv.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `opentelemetry.endpoint` | string | `""` | OTLP/HTTP endpoint, as a base URL: /v1/traces is appended. For example http://otel-collector.observability:4318, or http://$(HOST_IP):4318 for an agent running on every node. OTLP/gRPC (port 4317) is not supported. Empty disables export. |
+| `opentelemetry.headersSecret.key` | string | `"headers"` | Key of the Secret named by headersSecret.name. Its value uses the OTEL_EXPORTER_OTLP_HEADERS format: comma-separated name=value pairs, e.g. "Authorization=Bearer `<token>`". |
+| `opentelemetry.headersSecret.name` | string | `""` | Name of an existing Secret holding the HTTP headers sent with every export, typically the backend's credential. Empty sends no extra headers. |
+
 ## restApi
 
 | Parameter | Type | Default | Description |

@@ -1,0 +1,59 @@
+---
+title: OpenTelemetry
+description: Send BoltMCP traces to your OpenTelemetry Collector or observability backend.
+---
+
+BoltMCP exports traces over OTLP/HTTP. Export is off until you set `opentelemetry.endpoint`.
+
+Currently the MCP server exports one trace per workflow execution, with a span for each state the workflow visits. Spans carry names, state comments, jq expressions and HTTP status codes. They never carry a workflow's input values or an API's response bodies.
+
+## Send to your collector
+
+If you already run an OpenTelemetry Collector or a vendor agent in the cluster, point BoltMCP at its OTLP/HTTP receiver, usually port 4318. Credentials, sampling and routing then stay in your collector.
+
+```yaml title="config/values-prod.yaml"
+opentelemetry:
+  endpoint: http://otel-collector.observability:4318
+```
+
+The endpoint is a base URL: BoltMCP appends `/v1/traces`. OTLP/gRPC (port 4317) is not supported.
+
+For an agent that runs on every node as a DaemonSet, use `$(HOST_IP)`, which the chart sets to the IP of the node the pod runs on:
+
+```yaml title="config/values-prod.yaml"
+opentelemetry:
+  endpoint: http://$(HOST_IP):4318
+```
+
+## Send directly to a backend
+
+For a backend that needs a credential, store the request headers in a Secret:
+
+```bash
+kubectl create secret generic boltmcp-otlp -n boltmcp \
+  --from-literal=headers='Authorization=Bearer <token>'
+```
+
+The value is a comma-separated list of `name=value` pairs. Percent-encode any `,`, `;` or `%` inside a value.
+
+Then set the backend's OTLP/HTTP endpoint and reference the Secret:
+
+```yaml title="config/values-prod.yaml"
+opentelemetry:
+  endpoint: https://otlp.example.com
+  headersSecret:
+    name: boltmcp-otlp
+    key: headers
+```
+
+## Apply and check
+
+Apply the values as you would any other change (see [Upgrading](./upgrading)). Only the MCP server pods restart.
+
+The MCP server logs the destination when it starts, and logs each export that fails:
+
+```bash
+kubectl logs -n boltmcp deployment/boltmcp-mcp-server | grep OpenTelemetry
+```
+
+Traces arrive under the service name `boltmcp-mcp-server`. To change it, or to set any other standard `OTEL_*` variable such as `OTEL_RESOURCE_ATTRIBUTES`, use `mcpServer.extraEnv`. The [configuration reference](./configuration-reference#opentelemetry) lists every value.
