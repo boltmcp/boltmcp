@@ -1,11 +1,51 @@
 ---
 title: OpenTelemetry
-description: Send BoltMCP traces to your OpenTelemetry Collector or observability backend.
+description: Send BoltMCP traces, metrics and logs to your OpenTelemetry Collector or observability backend.
 ---
 
-BoltMCP exports traces over OTLP/HTTP. Export is off until you set `opentelemetry.endpoint`.
+BoltMCP exports traces, metrics and logs over OTLP/HTTP. Export is off until you set `opentelemetry.endpoint`. All three come from the MCP server.
 
-Currently the MCP server exports one trace per workflow execution, with a span for each state the workflow visits. Spans carry names, state comments, jq expressions and HTTP status codes. They never carry a workflow's input values or an API's response bodies.
+## What is exported
+
+### Traces
+
+The MCP server exports one trace for each call of a workflow tool (`CreateWorkflow` or `ExecuteWorkflow`). The trace starts at the HTTP request and contains a span for each step:
+
+- verifying the caller's token with Keycloak
+- each database query
+- each secret read from Vault
+- the workflow execution, with a span for each state it visits
+- each call to an upstream API
+
+A workflow that asks for consent or for an upstream OAuth authorization takes several tool calls, so it produces several traces. Each one records which round it is. The browser steps of an OAuth authorization (`/oauth/start` and `/oauth/callback`) are traced too.
+
+No other request is traced: not the other tools, not tool listing, not health probes.
+
+If the request carries a W3C `traceparent` header, the trace joins the caller's trace. BoltMCP forwards the trace context to Keycloak and Vault. It never sends it to an upstream API.
+
+### Metrics
+
+| Metric | What it counts |
+| --- | --- |
+| `boltmcp.workflow.runs` | Workflow tool calls, by outcome (`completed`, `error`, `cancelled`, `input_required`), server and environment |
+| `boltmcp.workflow.state.duration` | How long each workflow state took, by state type and API |
+| `boltmcp.api.responses` | Upstream API calls, by API and HTTP status code |
+| `boltmcp.oauth.flows.completed` | Upstream OAuth authorizations that ended in a stored grant |
+| `boltmcp.sweeper.runs`, `boltmcp.sweeper.rows_deleted` | Runs of the background jobs that delete expired data, and the rows they deleted |
+
+The MCP server also exports the standard `http.server.request.duration`, `http.client.request.duration` and `db.client.*` metrics.
+
+### Logs
+
+The MCP server exports every line it writes to its log. A line logged while a traced request is being served carries that request's trace ID and span ID, so you can go from a trace to its log lines.
+
+These are the same lines the pods write to stdout. If you already collect pod logs, switch this signal off to avoid storing them twice (see [Choose the signals](#choose-the-signals)).
+
+### What is never exported
+
+Spans and metrics carry names, state comments, jq expressions, HTTP status codes and SQL statements without their values. A request span also carries the caller's IP address and user agent. Spans and metrics never carry a workflow's input values, an API's response bodies, tokens or secrets. A span for an upstream API call records the operation's path template, such as `/repos/{owner}/{repo}`, not the URL that was called.
+
+Logs are not filtered: they hold whatever the MCP server logs.
 
 ## Send to your collector
 
@@ -16,7 +56,7 @@ opentelemetry:
   endpoint: http://otel-collector.observability:4318
 ```
 
-The endpoint is a base URL: BoltMCP appends `/v1/traces`. OTLP/gRPC (port 4317) is not supported.
+The endpoint is a base URL: BoltMCP appends `/v1/traces`, `/v1/metrics` and `/v1/logs`. OTLP/gRPC (port 4317) is not supported.
 
 For an agent that runs on every node as a DaemonSet, use `$(HOST_IP)`, which the chart sets to the IP of the node the pod runs on:
 
@@ -46,14 +86,27 @@ opentelemetry:
     key: headers
 ```
 
+## Choose the signals
+
+All three signals are exported once the endpoint is set. Switch one off if your endpoint does not accept it, or if you already collect it another way:
+
+```yaml title="config/values-prod.yaml"
+opentelemetry:
+  endpoint: http://otel-collector.observability:4318
+  logs:
+    enabled: false
+```
+
+The same works for `traces.enabled` and `metrics.enabled`. An endpoint that rejects a signal causes a failed export, which the MCP server logs each time.
+
 ## Apply and check
 
 Apply the values as you would any other change (see [Upgrading](./upgrading)). Only the MCP server pods restart.
 
-The MCP server logs the destination when it starts, and logs each export that fails:
+The MCP server logs the signals and the destination when it starts, and logs each export that fails:
 
 ```bash
 kubectl logs -n boltmcp deployment/boltmcp-mcp-server | grep OpenTelemetry
 ```
 
-Traces arrive under the service name `boltmcp-mcp-server`. To change it, or to set any other standard `OTEL_*` variable such as `OTEL_RESOURCE_ATTRIBUTES`, use `mcpServer.extraEnv`. The [configuration reference](./configuration-reference#opentelemetry) lists every value.
+Everything arrives under the service name `boltmcp-mcp-server`. To change it, or to set any other standard `OTEL_*` variable such as `OTEL_RESOURCE_ATTRIBUTES`, use `mcpServer.extraEnv`. The [configuration reference](./configuration-reference#opentelemetry) lists every value.
