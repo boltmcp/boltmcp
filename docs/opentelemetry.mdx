@@ -9,7 +9,7 @@ BoltMCP exports traces, metrics and logs over OTLP/HTTP. Export is off until you
 
 ### Traces
 
-The MCP server exports one trace for each call of a workflow tool (`CreateWorkflow` or `ExecuteWorkflow`). The trace starts at the HTTP request and contains a span for each step:
+The MCP server exports one trace for each call of the `RunApiWorkflow` tool. The trace starts at the HTTP request and contains a span for each step:
 
 - verifying the caller's token with Keycloak
 - each database query
@@ -27,7 +27,7 @@ If the request carries a W3C `traceparent` header, the trace joins the caller's 
 
 | Metric | What it counts |
 | --- | --- |
-| `boltmcp.workflow.runs` | Workflow tool calls, by outcome (`completed`, `error`, `cancelled`, `input_required`), server and environment |
+| `boltmcp.workflow.runs` | RunApiWorkflow tool calls, by outcome (`completed`, `error`, `cancelled`, `input_required`), server and environment |
 | `boltmcp.workflow.state.duration` | How long each workflow state took, by state type and API |
 | `boltmcp.api.responses` | Upstream API calls, by API and HTTP status code |
 | `boltmcp.oauth.flows.completed` | Upstream OAuth authorizations that ended in a stored grant |
